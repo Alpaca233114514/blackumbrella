@@ -88,7 +88,10 @@ class Pacer:
                     and 0 <= busy <= current and 0 <= credit <= p.capacity
                     and 0 <= hold <= then + 61):
                 if hold > now:
-                    self.g.backoff(now, "cooldown")
+                    self.g.protected = True
+                    self.g.hold = self.g.smooth_until = hold
+                    self.g.serial_until = min(hold, now + 20)
+                    self.g.choose(.56 * p.baseline, "cooldown")
                 else:
                     self.g.credit = min(p.capacity, max(0., credit + p.baseline *
                                                         (now - then) - (current - busy)))

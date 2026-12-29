@@ -103,6 +103,37 @@ class Tests(unittest.TestCase):
                 state.write_text("bad")
                 self.assertEqual(self.pacer(state=state).g.credit, 0)
 
+    def test_restart_keeps_deadline(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(
+                Path, "read_text", autospec=True,
+                side_effect=lambda path, **kw: "boot" if path.name == "boot_id"
+                else path.read_bytes().decode()):
+            state = Path(d) / "state"
+            with self.pacer(state=state) as pace:
+                pace.g.backoff(0, "pressure")
+            self.now = 58
+            with self.pacer(state=state) as restored:
+                self.assertEqual(restored.g.hold, 60)
+                self.assertEqual(restored.g.smooth_until, 60)
+                self.assertLessEqual(restored.g.serial_until, 60)
+                self.assertEqual(restored.g.credit, 0)
+            self.now = 59
+            self.assertEqual(self.pacer(state=state).g.hold, 60)
+
+    def test_host_failure_then_recovery(self):
+        pace = self.pacer()
+        with patch.object(pace, "read_host", side_effect=OSError):
+            self.now = 1
+            pace.delay()
+            self.assertEqual(pace.g.mode, "invalid")
+            self.assertTrue(pace.serial)
+        for t in range(2, 63):
+            self.now = t
+            pace.delay()
+        self.assertFalse(pace.serial)
+        self.assertFalse(pace.g.protected)
+        self.assertEqual(pace.g.mode, "fast")
+
     def test_policy(self):
         for value in (0, -1, float("nan"), float("inf")):
             with self.assertRaises(ValueError):

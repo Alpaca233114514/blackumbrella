@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blackumbrella"
+version = "0.1.0"
+description = "Cooperative CPU pacing with adaptive Linux host pressure feedback"
+requires-python = ">=3.10"
+readme = "README.md"
+license = "Apache-2.0"
+
+[tool.setuptools]
+packages = ["blackumbrella"]
